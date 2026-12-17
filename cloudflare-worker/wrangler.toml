@@ -1,0 +1,14 @@
+name = "gemini-windows-mcp"
+main = "src/index.js"
+compatibility_date = "2026-03-01"
+# Optional: uncomment and set your Cloudflare Account ID if you have multiple accounts
+# account_id = "YOUR_CLOUDFLARE_ACCOUNT_ID"
+
+[durable_objects]
+bindings = [
+  { name = "TUNNEL_RELAY", class_name = "TunnelRelay" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TunnelRelay"]

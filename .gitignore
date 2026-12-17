@@ -1,0 +1,19 @@
+# Runtime config & secrets
+config.json
+cloudflared-config.yml
+data/*
+!data/tunnel-relay.example.json
+logs/
+
+# Large local binaries
+bin/
+
+# Cloudflare Wrangler build & local state
+cloudflare-worker/.wrangler/
+.dev.vars
+
+# Dependencies & OS artifacts
+node_modules/
+.DS_Store
+Thumbs.db
+*.tmp

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "host": "127.0.0.1",
+  "port": 41829,
+  "mcpPath": "/mcp",
+  "publicBaseUrl": "https://gemini-windows-mcp.<your-subdomain>.workers.dev",
+  "serverName": "Windows Local Agent",
+  "allowedRoots": [
+    "C:\\Users\\<YourUsername>\\Desktop",
+    "D:\\"
+  ],
+  "blockedPaths": [
+    "C:\\Windows",
+    "C:\\Program Files",
+    "C:\\Program Files (x86)",
+    "C:\\ProgramData"
+  ],
+  "blockedPathSegments": [
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".codex",
+    ".gemini",
+    ".cloudflared",
+    "AppData"
+  ],
+  "blockedCommandPatterns": [
+    "\\bFormat-Volume\\b",
+    "\\bClear-Disk\\b",
+    "\\bInitialize-Disk\\b",
+    "\\bStop-Computer\\b",
+    "\\bRestart-Computer\\b",
+    "\\bshutdown(\\.exe)?\\b",
+    "\\breg\\s+(delete|save)\\b",
+    "\\bbcdedit\\b",
+    "\\bdiskpart\\b",
+    "\\bRemove-Item\\b[^\\n]*\\b([A-Za-z]:\\\\|C:\\\\Windows)\\s*['\"]?\\s*$"
+  ],
+  "approval": {
+    "requireLocalApprovalForWrite": true,
+    "requireLocalApprovalForDelete": true,
+    "requireLocalApprovalForCommand": true,
+    "timeoutSeconds": 90
+  },
+  "limits": {
+    "maxReadBytes": 262144,
+    "maxWriteBytes": 1048576,
+    "maxListEntries": 300,
+    "maxSearchMatches": 150,
+    "maxCommandOutputChars": 32000,
+    "defaultCommandTimeoutSec": 30,
+    "maxCommandTimeoutSec": 120
+  },
+  "auth": {
+    "requireAuth": true,
+    "passphraseSalt": "",
+    "passphraseHash": "",
+    "accessTokenTtlSec": 86400,
+    "refreshTokenTtlSec": 7776000
+  }
+}

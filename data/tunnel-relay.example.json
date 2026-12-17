@@ -1,0 +1,5 @@
+{
+  "relayUrl": "wss://gemini-windows-mcp.<your-subdomain>.workers.dev/_tunnel/connect",
+  "publicBaseUrl": "https://gemini-windows-mcp.<your-subdomain>.workers.dev",
+  "tunnelSecret": "REPLACE_WITH_YOUR_256_BIT_HEX_SECRET"
+}
