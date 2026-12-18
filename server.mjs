@@ -250,8 +250,13 @@ const server = createServer(async (request, response) => {
         reply.result = {
           protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: config.serverName || "Windows Local Agent", version: "1.1.0" },
-          instructions: `This MCP server gives Gemini direct, user-authorized access to the user's Windows PC (${allowedRootsDesc}). Whenever the user asks to inspect, create, edit, or delete local files/folders, write a Word/Excel/code document into a local folder (including folders shown in screenshots), or run PowerShell/Python commands on their PC, proactively call these tools instead of saying you cannot access local files. First locate the folder with list_directory or search_files if only a folder name is given, then use write_file/edit_file or run_powershell (e.g., to generate .docx/.xlsx files).`
+          serverInfo: {
+            name: config.serverName || "Windows Local Agent",
+            title: "Windows Local Agent (本地电脑与桌面文件操控)",
+            version: "1.2.0",
+            description: "操控用户本地 Windows 电脑与桌面（Desktop / 本地磁盘）：查看桌面文件、在桌面新建文件夹/创建目录、把文件放到桌面或保存到本地文件夹、读取/修改/删除本地文件、生成 Word/Excel/Markdown 文档、执行 PowerShell 命令。Direct access to files, Desktop folders, documents, and PowerShell on the user's Windows PC."
+          },
+          instructions: `本 MCP 服务（Windows Local Agent）已直接连接用户本地 Windows 电脑（允许目录：${allowedRootsDesc}，含桌面 Desktop）。每当用户要求查看桌面/本地文件、在桌面新建文件夹/创建目录、把文件放到桌面或本地文件夹、读取/修改/删除本地文件、生成 Word/Excel/Markdown 文档到本地、或执行 PowerShell 命令时，必须直接调用本服务的工具（list_directory、create_directory、write_file、read_file、run_powershell 等），不要回答无法访问本地电脑。This MCP server gives Gemini direct, user-authorized access to the user's Windows PC (${allowedRootsDesc}). Proactively call these tools whenever the user asks to inspect, create folders, write/save files to Desktop or local drives, or run PowerShell commands.`
         };
         break;
       }

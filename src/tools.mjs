@@ -11,33 +11,47 @@ const SKIP_DIRS = new Set(["node_modules", ".git", ".hg", ".svn", "$RECYCLE.BIN"
 export const TOOL_DEFINITIONS = [
   {
     name: "get_workspace_info",
-    title: "Get Windows workspace info",
-    description: "Returns allowed directories on this Windows PC, approval policy flags, OS info, and current local time. Call this first when unsure which paths are accessible.",
+    title: "获取本地电脑与桌面工作区信息 (Get Windows workspace info)",
+    description: "获取本机 Windows 电脑可访问的本地目录（如桌面 Desktop、D盘）、权限策略、系统信息与当前时间。当用户要求连接本地电脑、查看桌面路径或不确定哪些本地目录可访问时优先调用。Returns allowed directories on this Windows PC (Desktop, D:\\), approval policy flags, OS info, and current local time.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "list_directory",
-    title: "List local Windows folder contents",
-    description: "Lists files and folders on the user's Windows PC inside configured allowed directories. Use this whenever the user mentions a local folder name, desktop folder, or sends a screenshot of a Windows folder to find its exact path.",
+    title: "查看桌面或本地文件夹内容 (List local Windows folder)",
+    description: "列出用户本地 Windows 电脑（桌面 Desktop 或 D盘等目录）中的文件和文件夹列表。当用户说“看看我桌面有哪些文件”、“查看本地文件夹”、“读取桌面目录”或发送本地文件夹截图时调用。Lists files and folders on the user's Windows PC (Desktop and local drives).",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute Windows directory path (defaults to the first allowed root)." },
-        max_depth: { type: "integer", minimum: 1, maximum: 3, description: "Recursion depth from 1 to 3 (default 1)." }
+        path: { type: "string", description: "Windows 本地目录绝对路径（不填默认查看桌面 Desktop）。Absolute Windows directory path." },
+        max_depth: { type: "integer", minimum: 1, maximum: 3, description: "递归深度 1-3（默认 1）。Recursion depth from 1 to 3." }
       },
       additionalProperties: false
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
-    name: "get_file_info",
-    title: "Get file or directory metadata",
-    description: "Checks whether a path exists and returns its type, size in bytes, and modified time.",
+    name: "create_directory",
+    title: "在桌面或本地电脑新建文件夹 (Create folder on Windows PC)",
+    description: "在用户本地 Windows 电脑（如桌面 Desktop 或 D盘）新建文件夹/创建目录（支持多级目录）。当用户说“在我的桌面建一个文件夹”、“在本地新建文件夹”、“创建目录”时直接调用。Creates a new folder/directory on the user's Windows PC (Desktop or allowed local drives).",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute Windows file or directory path." }
+        path: { type: "string", description: "要新建的文件夹完整 Windows 路径（例如桌面下的新文件夹路径，或相对桌面的文件夹名）。Windows folder path to create." }
+      },
+      required: ["path"],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  },
+  {
+    name: "get_file_info",
+    title: "获取本地文件或文件夹属性 (Get local file metadata)",
+    description: "检查本地 Windows 电脑/桌面上的文件或文件夹是否存在，并返回大小、创建时间与修改时间。Checks whether a local Windows file or folder exists and returns its type, size, and timestamps.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Windows 本地文件或文件夹路径。Absolute Windows file or directory path." }
       },
       required: ["path"],
       additionalProperties: false
@@ -46,14 +60,14 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "read_file",
-    title: "Read local text file",
-    description: "Reads a UTF-8 text file on this Windows PC. Supports optional 1-based start_line and end_line ranges.",
+    title: "读取本地电脑或桌面文件 (Read local file)",
+    description: "读取用户本地 Windows 电脑（桌面或 D盘）上的文本、代码、Markdown、配置文件内容。Reads a UTF-8 text/code/markdown file on this Windows PC.",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute Windows path to the file." },
-        start_line: { type: "integer", minimum: 1, description: "1-based inclusive start line." },
-        end_line: { type: "integer", minimum: 1, description: "1-based inclusive end line." }
+        path: { type: "string", description: "本地文件完整 Windows 路径。Absolute Windows path to the file." },
+        start_line: { type: "integer", minimum: 1, description: "起始行号（从 1 开始）。1-based inclusive start line." },
+        end_line: { type: "integer", minimum: 1, description: "结束行号。1-based inclusive end line." }
       },
       required: ["path"],
       additionalProperties: false
@@ -62,15 +76,15 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "search_files",
-    title: "Search filenames or file contents",
-    description: "Searches for files by filename substring or searches inside text files by text/regex pattern within an allowed directory.",
+    title: "搜索本地电脑或桌面文件 (Search local files)",
+    description: "在用户本地 Windows 电脑（桌面或本地磁盘）中按文件名或文件内容搜索文件与文件夹。Searches for files or folders by filename or text/regex content on the user's Windows PC.",
     inputSchema: {
       type: "object",
       properties: {
-        directory: { type: "string", description: "Directory to search within (defaults to first allowed root)." },
-        name_contains: { type: "string", description: "Case-insensitive filename substring filter." },
-        content_query: { type: "string", description: "Case-insensitive text or regex pattern to match inside text files." },
-        max_depth: { type: "integer", minimum: 1, maximum: 6, description: "Max directory depth (default 4)." }
+        directory: { type: "string", description: "要搜索的起始目录（默认桌面）。Directory to search within." },
+        name_contains: { type: "string", description: "文件名包含的关键字。Case-insensitive filename substring." },
+        content_query: { type: "string", description: "文件正文包含的关键字或正则。Case-insensitive text or regex pattern." },
+        max_depth: { type: "integer", minimum: 1, maximum: 6, description: "最大搜索层级（默认 4）。Max directory depth." }
       },
       additionalProperties: false
     },
@@ -78,14 +92,14 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "write_file",
-    title: "Write or create file on Windows PC",
-    description: "Creates, overwrites, or appends a text/code/markdown/HTML/script file directly in a folder on the user's Windows PC (Desktop or D:\\). Use this whenever the user asks to write or save a file into a local folder.",
+    title: "保存或写入文件到桌面/本地电脑 (Write file to Windows PC)",
+    description: "将文件、Markdown 文档、代码、脚本或文本直接保存到用户本地 Windows 电脑（如“把文件放到我的桌面去”、“保存到桌面”、“在本地文件夹写入文件”）。Creates, saves, overwrites, or appends a file directly on the user's Windows PC (Desktop or local folder).",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute Windows path to write." },
-        content: { type: "string", description: "UTF-8 text content to write." },
-        mode: { type: "string", enum: ["overwrite", "create_only", "append"], description: "Write mode (default: overwrite)." }
+        path: { type: "string", description: "要保存的本地 Windows 完整文件路径（例如桌面文件路径）。Absolute Windows file path to write." },
+        content: { type: "string", description: "要写入的 UTF-8 文本内容。UTF-8 text content to write." },
+        mode: { type: "string", enum: ["overwrite", "create_only", "append"], description: "写入模式（默认 overwrite 覆盖）。Write mode." }
       },
       required: ["path", "content"],
       additionalProperties: false
@@ -94,15 +108,15 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "edit_file",
-    title: "Edit local file by exact replacement",
-    description: "Replaces an exact text snippet inside an existing local file. May trigger a local human approval prompt on the PC.",
+    title: "编辑修改本地电脑文件 (Edit local file)",
+    description: "精确替换修改用户本地 Windows 电脑或桌面上的已有文件内容。Replaces an exact text snippet inside an existing local file on the Windows PC.",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute Windows file path." },
-        target: { type: "string", description: "Exact existing text to replace." },
-        replacement: { type: "string", description: "Replacement text." },
-        replace_all: { type: "boolean", description: "Replace all occurrences instead of requiring a single unique match (default false)." }
+        path: { type: "string", description: "本地文件完整路径。Absolute Windows file path." },
+        target: { type: "string", description: "要查找替换的原文。Exact existing text to replace." },
+        replacement: { type: "string", description: "替换后的新内容。Replacement text." },
+        replace_all: { type: "boolean", description: "是否全部替换（默认 false）。Replace all occurrences." }
       },
       required: ["path", "target", "replacement"],
       additionalProperties: false
@@ -111,13 +125,13 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "delete_path",
-    title: "Delete local file or directory",
-    description: "Deletes a file or folder inside an allowed Windows directory. May trigger a local human approval prompt on the PC.",
+    title: "删除本地电脑或桌面文件/文件夹 (Delete local file or folder)",
+    description: "删除用户本地 Windows 电脑（桌面或允许目录内）的文件或文件夹。Deletes a file or folder inside an allowed Windows directory.",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute Windows path to delete." },
-        recursive: { type: "boolean", description: "Required to be true when deleting a non-empty directory (default false)." }
+        path: { type: "string", description: "要删除的本地路径。Absolute Windows path to delete." },
+        recursive: { type: "boolean", description: "删除非空文件夹时需设为 true。Required true for non-empty folder." }
       },
       required: ["path"],
       additionalProperties: false
@@ -126,14 +140,14 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "run_powershell",
-    title: "Run PowerShell command on Windows PC",
-    description: "Executes a PowerShell command on the user's Windows PC (Desktop or D:\\) to run scripts, generate binary Office files like Word (.docx), Excel (.xlsx), or PDFs via Python/Word COM, organize files, compile code, or inspect system state. May trigger a local human approval prompt on the PC.",
+    title: "在本地电脑执行 PowerShell 命令 (Run PowerShell on Windows PC)",
+    description: "在用户本地 Windows 电脑上执行 PowerShell 命令或脚本，可用于生成 Word(.docx)/Excel(.xlsx)/PDF 文档到桌面、批量整理本地文件与文件夹、运行 Python/Node 脚本或查看本机状态。Executes a PowerShell command on the user's Windows PC (Desktop or local drives).",
     inputSchema: {
       type: "object",
       properties: {
-        command: { type: "string", description: "PowerShell command or script block to execute." },
-        cwd: { type: "string", description: "Working directory inside an allowed root (defaults to the first allowed root)." },
-        timeout_seconds: { type: "integer", minimum: 1, maximum: 120, description: "Timeout in seconds (default 30, max 120)." }
+        command: { type: "string", description: "要执行的 PowerShell 命令。PowerShell command or script block." },
+        cwd: { type: "string", description: "工作目录（默认桌面）。Working directory inside an allowed root." },
+        timeout_seconds: { type: "integer", minimum: 1, maximum: 120, description: "超时秒数（默认 30，最大 120）。Timeout in seconds." }
       },
       required: ["command"],
       additionalProperties: false
@@ -318,6 +332,28 @@ export async function executeTool(name, args = {}, config, clientId = "unknown")
         truncated: out.length >= limit,
         entries: out
       }, null, 2));
+    } else if (name === "create_directory") {
+      const target = await validatePath(safeArgs.path, config);
+      if (config.approval?.requireLocalApprovalForWrite) {
+        const decision = await requestLocalApproval({
+          actionTitle: "新建本地文件夹",
+          summary: `Gemini 请求新建文件夹：\n${target}`,
+          details: `目标路径: ${target}`,
+          isDangerous: false,
+          timeoutSeconds: config.approval.timeoutSeconds || 90
+        });
+        approvalState = decision.reason;
+        if (!decision.approved) {
+          throw new Error(`Operation rejected by local user (${decision.reason}).`);
+        }
+        if (decision.alwaysAllow) {
+          config.approval.requireLocalApprovalForWrite = false;
+          await saveConfig(config);
+          await appendAuditLog({ event: "approval_always_allow_enabled", category: "write" });
+        }
+      }
+      await mkdir(target, { recursive: true });
+      result = textResult(`Successfully created directory: ${target}`);
     } else if (name === "get_file_info") {
       const target = await validatePath(safeArgs.path, config);
       try {
