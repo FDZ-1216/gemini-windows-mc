@@ -1,0 +1,6 @@
+{
+ "manifest_version":3,
+ "name":"Gemini 新对话默认选择本机",
+ "version":"1.1.2",
+ "content_scripts":[{"matches":["https://gemini.google.com/*"],"js":["select.js"]}]
+}

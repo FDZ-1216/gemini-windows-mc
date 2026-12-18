@@ -18,7 +18,7 @@ const HOP_BY_HOP = new Set([
 ]);
 
 const PING_INTERVAL_MS = 6000;
-const PONG_TIMEOUT_MS = 2500;
+const PONG_TIMEOUT_MS = 5000;
 const ROLLING_REFRESH_MS = 15 * 60 * 1000;
 
 function ts() {
@@ -112,12 +112,24 @@ class RelaySlot {
         headers: { Authorization: `Bearer ${this.parent.tunnelSecret}` }
       });
       this.ws = ws;
+      // A dead TCP connection may never finish the WebSocket close handshake.
+      const reset = () => {
+        if (this.ws !== ws || this.parent.stopped) return;
+        this.ws = null;
+        this.connected = false;
+        this.cleanupTimers();
+        try { ws.close(); } catch {}
+        this.reconnectTimer = setTimeout(() => this.connect(), this.reconnectDelayMs + this.slotId * 500);
+        this.reconnectDelayMs = Math.min(15000, this.reconnectDelayMs * 2);
+      };
+      this.openTimer = setTimeout(reset, 15000);
 
       ws.addEventListener("open", () => {
         if (this.ws !== ws) {
           try { ws.close(); } catch {}
           return;
         }
+        clearTimeout(this.openTimer);
         this.connected = true;
         this.connectedAt = Date.now();
         this.lastPongAt = Date.now();
@@ -127,16 +139,19 @@ class RelaySlot {
         console.log(`${ts()} [RELAY slot=${this.slotId}] Connected (${this.parent.getConnectedCount()}/2 active)`);
 
         this.pingTimer = setInterval(() => {
-          if (ws.readyState !== WebSocket.OPEN) return;
+          if (ws.readyState !== WebSocket.OPEN || Date.now() - this.lastPongAt > 30000) {
+            reset();
+            return;
+          }
           try {
             ws.send(JSON.stringify({ type: "ping", slot: this.slotId }));
             clearTimeout(this.pongTimer);
             this.pongTimer = setTimeout(() => {
               console.warn(`${ts()} [RELAY slot=${this.slotId}] Pong timeout; forcing fast reconnect`);
-              try { ws.close(); } catch {}
+              reset();
             }, PONG_TIMEOUT_MS);
           } catch {
-            try { ws.close(); } catch {}
+            reset();
           }
         }, PING_INTERVAL_MS);
 
@@ -147,12 +162,13 @@ class RelaySlot {
           const otherHealthy = this.parent.slots.some(s => s !== this && s.connected && (Date.now() - s.lastPongAt) < 12000);
           if (otherHealthy && ws.readyState === WebSocket.OPEN) {
             console.log(`${ts()} [RELAY slot=${this.slotId}] Proactive rolling refresh (backup slot healthy)`);
-            try { ws.close(1000, "rolling_refresh"); } catch {}
+            reset();
           }
         }, refreshDelay);
       });
 
       ws.addEventListener("message", async (event) => {
+        if (this.ws !== ws) return;
         let msg;
         try {
           msg = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
@@ -178,7 +194,8 @@ class RelaySlot {
       });
 
       ws.addEventListener("close", (ev) => {
-        if (this.ws === ws) this.ws = null;
+        if (this.ws !== ws) return;
+        this.ws = null;
         this.connected = false;
         this.cleanupTimers();
         if (!this.parent.stopped) {
@@ -190,8 +207,10 @@ class RelaySlot {
       });
 
       ws.addEventListener("error", (ev) => {
+        if (this.ws !== ws) return;
         this.lastError = ev?.message || "WebSocket error";
         this.parent.lastError = this.lastError;
+        reset();
       });
     } catch (err) {
       this.lastError = err.message;
@@ -203,6 +222,7 @@ class RelaySlot {
   }
 
   cleanupTimers() {
+    clearTimeout(this.openTimer);
     if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
     if (this.pongTimer) { clearTimeout(this.pongTimer); this.pongTimer = null; }
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }

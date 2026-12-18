@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
+import { openSync, closeSync, appendFileSync } from "node:fs";
 import { mkdir, rename, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,26 +28,26 @@ async function launch() {
   await rotateIfLarge(OUT_LOG);
   await rotateIfLarge(ERR_LOG);
 
-  const outStream = createWriteStream(OUT_LOG, { flags: "a" });
-  const errStream = createWriteStream(ERR_LOG, { flags: "a" });
-  outStream.write(`\n[${new Date().toISOString()}] [WATCHDOG] Starting server.mjs...\n`);
+  appendFileSync(OUT_LOG, `\n[${new Date().toISOString()}] [WATCHDOG] Starting server.mjs...\n`);
+  // Inherited file handles keep working if the supervisor exits unexpectedly.
+  const out = openSync(OUT_LOG, "a");
+  const err = openSync(ERR_LOG, "a");
 
   child = spawn(process.execPath, [SERVER_PATH], {
     cwd: __dirname,
     windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"]
+    stdio: ["ignore", out, err]
   });
 
-  child.stdout.pipe(outStream);
-  child.stderr.pipe(errStream);
+  closeSync(out);
+  closeSync(err);
+  const started = Date.now();
 
-  child.on("exit", (code, signal) => {
-    outStream.write(`[${new Date().toISOString()}] [WATCHDOG] server.mjs exited (code=${code}, signal=${signal})\n`);
-    outStream.end();
-    errStream.end();
+  child.once("close", (code, signal) => {
+    appendFileSync(OUT_LOG, `[${new Date().toISOString()}] [WATCHDOG] server.mjs exited (code=${code}, signal=${signal})\n`);
     child = null;
     if (!stopping) {
-      setTimeout(() => launch(), 1500);
+      setTimeout(() => launch(), Date.now()-started < 5000 ? 10000 : 1500);
     }
   });
 }
@@ -63,4 +63,17 @@ function shutdown() {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-launch();
+// A replacement watchdog can take over a still-running server without interruption.
+const adopted = Number(process.argv[2]);
+function supervise() {
+  if (stopping) return;
+  if (Number.isSafeInteger(adopted) && adopted > 0) {
+    try {
+      process.kill(adopted, 0);
+      setTimeout(supervise, 2000);
+      return;
+    } catch {}
+  }
+  launch();
+}
+supervise();

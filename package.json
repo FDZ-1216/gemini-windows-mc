@@ -1,6 +1,6 @@
 {
   "name": "gemini-windows-mcp",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Connect Google Gemini to your local Windows PC via standard MCP Streamable HTTP, OAuth 2.1 (PKCE + DCR), and a Cloudflare Workers Durable Object fixed tunnel.",
   "type": "module",
   "main": "server.mjs",
@@ -9,6 +9,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "test": "node --test relay.test.mjs",
     "start": "node server.mjs",
     "watchdog": "node watchdog.mjs"
   }

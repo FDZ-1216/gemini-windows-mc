@@ -1,4 +1,4 @@
-# Gemini Windows MCP (`gemini-windows-mcp`)
+# Gemini Windows MCP v2.0.0 (`gemini-windows-mcp`)
 
 让 **Google Gemini**（网页版 & 桌面端）通过标准 **MCP Streamable HTTP + OAuth 2.1 (PKCE + DCR)** 和 **Cloudflare Workers Durable Object 固定公网隧道**，安全读写本机 Windows 文件并执行 PowerShell 命令。
 
@@ -104,9 +104,25 @@ https://gemini-windows-mcp.<your-subdomain>.workers.dev/mcp
 
 首次连接会自动跳转至你的 OAuth 2.1 授权页，输入你在本机设置的主口令（Master Passphrase）即可完成绑定。
 
-> **新对话激活与免弹窗小贴士**：
-> - **权限免重复询问**：绑定后可在 Gemini「关联应用 → Windows Local Agent」详情页，将常用工具权限从 `始终询问` 改为 `允许`（建议保留 `delete_path` 为 `始终询问` 防误删）。
-> - **新对话首次唤醒**：Google Gemini 默认不会在空白新对话首轮自动挂载未审核的第三方自定义 MCP（且单独输入 `@` 默认只显示前 5 个官方应用）。开启新对话时，只需在**第 1 句话**输入 **`@Win`** 选中 `@Windows Local Agent`（或直接在文字里带上 `Windows Local Agent`），激活一次后该对话后续所有轮次均可直接用自然语言操控本地电脑。
+### 6. 选择自动挂载方式
+
+先在 Gemini 输入 `@Win`，选择 **Windows Local Agent**，发送“只读查询本机工作区信息，只回复电脑时间”。在 `logs/http.jsonl` 中核对 `tools/call` 与 `get_workspace_info`。建议保留本机写入、删除和命令执行确认。应用标签仅表示已选中，实际调用由 Gemini 决定。
+
+**原版 Windows 客户端**使用中文界面和默认应用名。以下步骤适用于 Windows x64，需有 .NET Framework 4.x 的 C# 编译器及 WPF 组件。在项目根目录用 Windows PowerShell 运行。先确认没有任务正在执行。
+
+```powershell
+.\scripts\stop.ps1
+powershell.exe -NoProfile -File .\desktop\build-monitor.ps1
+powershell.exe -NoProfile -File .\desktop\build.ps1
+Set-Content -Path .\bin\monitor.path -Value (Join-Path $PWD 'logs\monitor.log') -Encoding UTF8
+.\scripts\start.ps1
+.\scripts\install-autostart.ps1
+.\desktop\manage.ps1 install
+```
+
+**Edge 网页版**打开 `edge://extensions`，开启开发人员模式，加载解压缩的扩展，选择 `gemini-auto` 目录。刷新 Gemini 网页并新建对话，等完整应用标签出现再输入。扩展仅处理新对话，旧对话补挂由 Windows 助手提供。
+
+**从 1.x 升级**先停止服务，备份安装目录，保留原有 `config.json` 和 `data`，将发布包中的源码覆盖到原安装目录，再执行上面的构建与启动步骤。更新已安装的助手前先运行 `.\desktop\manage.ps1 stop`。回滚时停止服务和助手，恢复备份并重新启动。本次使用 Node.js 26.14 验证，建议使用该版本，旧版 Node.js 可能缺少内置 WebSocket 支持。
 
 ---
 
@@ -135,3 +151,13 @@ https://gemini-windows-mcp.<your-subdomain>.workers.dev/mcp
 ## License
 
 [MIT](LICENSE)
+
+## Windows 稳定性监控与桌面助手
+
+在有 config.json 的部署目录中运行 desktop/build-monitor.ps1 生成 bin/GeminiMonitor.exe。scripts/start.ps1 会启动托盘监控，监控再启动 watchdog.mjs。未编译监控时仍支持直接启动守护进程。使用部署目录的停止服务.bat 可以同时停止监控与服务，下一次手动启动或登录自启会恢复。托盘菜单的退出监控只关闭监控。
+
+- 绿色表示本机和公网 /health 最近都可访问，橙色表示正在重试。托盘右键可立即检查。结果变化记录在 logs/monitor.log。健康检查不使用 OAuth 凭证，无法判定某个聊天是否有工具权限。
+- 本机连续五次无响应时监控会尝试重启该目录的服务，两次强制恢复至少间隔五分钟。公网探测失败不会直接重启服务。休眠恢复或网络地址改变后触发复查。
+- 桌面助手用 desktop/build.ps1 编译，通过 desktop/manage.ps1 install 安装登录启动。bin/monitor.path 可写入实际部署目录的 monitor.log 绝对路径，用于感知恢复。
+- 仅在原版 Gemini 位于前台且输入框空白时尝试选中本机应用。新建、切换聊天、离开前台超过 15 分钟再返回、每 30 分钟以及监控恢复在线后都会重新检查。请等完整标签出现再打字。助手不发送消息。若自动选择被打断，切换聊天再回来即可重新触发，已有草稿不会主动清空。
+- desktop/停止桌面助手.bat 暂停自动选择，desktop/卸载桌面助手自启.bat 停止并移除助手启动项。两者都不影响 MCP 服务。

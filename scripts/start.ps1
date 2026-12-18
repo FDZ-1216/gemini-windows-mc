@@ -7,6 +7,14 @@ $WatchdogScript = Join-Path $BaseDir "watchdog.mjs"
 $ServerScript = Join-Path $BaseDir "server.mjs"
 $LogsDir = Join-Path $BaseDir "logs"
 New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
+$marker = Join-Path $LogsDir "service.stopped"
+if(Test-Path -LiteralPath $marker){ Remove-Item -LiteralPath $marker }
+$monitor = Join-Path $BaseDir "bin\GeminiMonitor.exe"
+if((Test-Path -LiteralPath $monitor) -and (Test-Path (Join-Path $BaseDir "config.json"))){
+  Start-Process -FilePath $monitor -ArgumentList ('"' + $NodeExe + '"') -WorkingDirectory $BaseDir -WindowStyle Hidden
+  Write-Output "[MCP] Monitor enabled."
+  return
+}
 
 $existing = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like "*$WatchdogScript*" -or $_.CommandLine -like "*$ServerScript*" }
 if ($existing) {

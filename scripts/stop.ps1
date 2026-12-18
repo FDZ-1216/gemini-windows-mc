@@ -2,6 +2,10 @@ $ErrorActionPreference = "Continue"
 $BaseDir = Split-Path -Parent $PSScriptRoot
 $WatchdogScript = Join-Path $BaseDir "watchdog.mjs"
 $ServerScript = Join-Path $BaseDir "server.mjs"
+New-Item -ItemType Directory -Force -Path (Join-Path $BaseDir "logs") | Out-Null
+New-Item -ItemType File -Force -Path (Join-Path $BaseDir "logs\service.stopped") -ErrorAction Stop | Out-Null
+$monitor = Join-Path $BaseDir "bin\GeminiMonitor.exe"
+Get-Process GeminiMonitor -ErrorAction SilentlyContinue | Where-Object Path -eq $monitor | Stop-Process
 
 # Stop watchdog first so it does not respawn server.mjs
 $wdProcs = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like "*$WatchdogScript*" }
