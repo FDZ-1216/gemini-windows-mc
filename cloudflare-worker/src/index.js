@@ -12,8 +12,9 @@ const HOP_BY_HOP = new Set([
   "accept-encoding"
 ]);
 
-const ACK_TIMEOUT_MS = 3500;
-const WAIT_AGENT_TIMEOUT_MS = 15000;
+const ACK_TIMEOUT_MS = 2000;
+const WAIT_AGENT_TIMEOUT_MS = 12000;
+const IDEMPOTENT_RESPONSE_TIMEOUT_MS = 3500;
 const RESPONSE_TIMEOUT_MS = 135000;
 
 function arrayBufferToBase64(buf) {
@@ -93,13 +94,15 @@ export class TunnelRelay extends DurableObject {
     });
   }
 
-  sendOverSocket(ws, reqPayloadBase) {
+  sendOverSocket(ws, reqPayloadBase, options = {}) {
+    const { isIdempotent = false, responseTimeoutMs = RESPONSE_TIMEOUT_MS } = options;
     const reqId = crypto.randomUUID();
     const payload = JSON.stringify({ ...reqPayloadBase, id: reqId });
     return new Promise((resolve, reject) => {
       const record = {
         ws,
         acked: false,
+        isIdempotent,
         resolve,
         reject,
         ackTimer: null,
@@ -122,11 +125,14 @@ export class TunnelRelay extends DurableObject {
         if (this.pending.has(reqId)) {
           this.pending.delete(reqId);
           clearTimeout(record.ackTimer);
+          if (isIdempotent) {
+            try { ws.close(1011, "idempotent_response_timeout"); } catch {}
+          }
           const err = new Error("Gateway Timeout waiting for local Windows MCP server");
-          err.retryable = false;
+          err.retryable = isIdempotent;
           reject(err);
         }
-      }, RESPONSE_TIMEOUT_MS);
+      }, responseTimeoutMs);
 
       this.pending.set(reqId, record);
       try {
@@ -201,11 +207,23 @@ export class TunnelRelay extends DurableObject {
       bodyBase64: arrayBufferToBase64(bodyBuf)
     };
 
+    let isIdempotent = request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS";
+    if (!isIdempotent && request.method === "POST" && bodyBuf.byteLength > 0 && bodyBuf.byteLength < 65536) {
+      try {
+        const parsed = JSON.parse(new TextDecoder().decode(bodyBuf));
+        const rpcMethod = parsed?.method;
+        if (rpcMethod === "initialize" || rpcMethod === "notifications/initialized" || rpcMethod === "tools/list" || rpcMethod === "ping") {
+          isIdempotent = true;
+        }
+      } catch {}
+    }
+
     const triedSockets = new Set();
     const deadline = Date.now() + WAIT_AGENT_TIMEOUT_MS;
     let lastError = null;
+    const maxAttempts = isIdempotent ? 4 : 3;
 
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const remainingWait = Math.max(1000, deadline - Date.now());
       let agent;
       try {
@@ -217,7 +235,10 @@ export class TunnelRelay extends DurableObject {
 
       triedSockets.add(agent);
       try {
-        const res = await this.sendOverSocket(agent, reqPayloadBase);
+        const res = await this.sendOverSocket(agent, reqPayloadBase, {
+          isIdempotent,
+          responseTimeoutMs: isIdempotent ? IDEMPOTENT_RESPONSE_TIMEOUT_MS : RESPONSE_TIMEOUT_MS
+        });
         const status = Number(res.status) || 502;
         const respHeaders = new Headers();
         if (res.headers && typeof res.headers === "object") {
@@ -292,7 +313,7 @@ export class TunnelRelay extends DurableObject {
         clearTimeout(rec.respTimer);
         this.pending.delete(id);
         const err = new Error("Windows PC tunnel socket closed");
-        err.retryable = !rec.acked;
+        err.retryable = !rec.acked || Boolean(rec.isIdempotent);
         rec.reject(err);
       }
     }

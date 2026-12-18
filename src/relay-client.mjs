@@ -17,9 +17,13 @@ const HOP_BY_HOP = new Set([
   "host"
 ]);
 
-const PING_INTERVAL_MS = 12000;
-const PONG_TIMEOUT_MS = 5000;
-const ROLLING_REFRESH_MS = 20 * 60 * 1000;
+const PING_INTERVAL_MS = 6000;
+const PONG_TIMEOUT_MS = 2500;
+const ROLLING_REFRESH_MS = 15 * 60 * 1000;
+
+function ts() {
+  return new Date().toISOString();
+}
 
 function forwardToLocal(localHost, localPort, reqMsg) {
   return new Promise((resolve) => {
@@ -120,7 +124,7 @@ class RelaySlot {
         this.lastError = null;
         this.reconnectDelayMs = 300;
         this.parent.lastConnectedAt = new Date().toISOString();
-        console.log(`[RELAY slot=${this.slotId}] Connected (${this.parent.getConnectedCount()}/2 active)`);
+        console.log(`${ts()} [RELAY slot=${this.slotId}] Connected (${this.parent.getConnectedCount()}/2 active)`);
 
         this.pingTimer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
@@ -128,7 +132,7 @@ class RelaySlot {
             ws.send(JSON.stringify({ type: "ping", slot: this.slotId }));
             clearTimeout(this.pongTimer);
             this.pongTimer = setTimeout(() => {
-              console.warn(`[RELAY slot=${this.slotId}] Pong timeout; forcing fast reconnect`);
+              console.warn(`${ts()} [RELAY slot=${this.slotId}] Pong timeout; forcing fast reconnect`);
               try { ws.close(); } catch {}
             }, PONG_TIMEOUT_MS);
           } catch {
@@ -140,9 +144,9 @@ class RelaySlot {
         const refreshDelay = ROLLING_REFRESH_MS + (this.slotId * 180000);
         this.refreshTimer = setTimeout(() => {
           // Only proactively recycle this slot if the peer slot is currently connected and healthy!
-          const otherHealthy = this.parent.slots.some(s => s !== this && s.connected && (Date.now() - s.lastPongAt) < 20000);
+          const otherHealthy = this.parent.slots.some(s => s !== this && s.connected && (Date.now() - s.lastPongAt) < 12000);
           if (otherHealthy && ws.readyState === WebSocket.OPEN) {
-            console.log(`[RELAY slot=${this.slotId}] Proactive rolling refresh (backup slot healthy)`);
+            console.log(`${ts()} [RELAY slot=${this.slotId}] Proactive rolling refresh (backup slot healthy)`);
             try { ws.close(1000, "rolling_refresh"); } catch {}
           }
         }, refreshDelay);
@@ -179,7 +183,7 @@ class RelaySlot {
         this.cleanupTimers();
         if (!this.parent.stopped) {
           const delay = ev.reason === "rolling_refresh" ? 150 : this.reconnectDelayMs;
-          console.log(`[RELAY slot=${this.slotId}] Closed (code=${ev.code}${ev.reason ? " " + ev.reason : ""}); retrying in ${delay}ms (${this.parent.getConnectedCount()}/2 active)`);
+          console.log(`${ts()} [RELAY slot=${this.slotId}] Closed (code=${ev.code}${ev.reason ? " " + ev.reason : ""}); retrying in ${delay}ms (${this.parent.getConnectedCount()}/2 active)`);
           this.reconnectTimer = setTimeout(() => this.connect(), delay);
           this.reconnectDelayMs = Math.min(Math.round(this.reconnectDelayMs * 1.8), 4000);
         }
@@ -192,7 +196,7 @@ class RelaySlot {
     } catch (err) {
       this.lastError = err.message;
       this.parent.lastError = err.message;
-      console.error(`[RELAY slot=${this.slotId}] Connect exception:`, err.message);
+      console.error(`${ts()} [RELAY slot=${this.slotId}] Connect exception:`, err.message);
       this.reconnectTimer = setTimeout(() => this.connect(), this.reconnectDelayMs);
       this.reconnectDelayMs = Math.min(Math.round(this.reconnectDelayMs * 1.8), 4000);
     }
