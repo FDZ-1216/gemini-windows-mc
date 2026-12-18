@@ -34,6 +34,7 @@ Local Windows MCP Server (watchdog.mjs -> server.mjs, 127.0.0.1:41829)
 | `get_file_info` | 只读 | 查询文件或目录的存在状态、大小与修改时间 |
 | `read_file` | 只读 | 读取 UTF-8 文本文件（支持按行号范围读取） |
 | `search_files` | 只读 | 按文件名或正文关键字/正则搜索文件 |
+| `create_directory` | 写入 | 在允许目录内新建文件夹（支持多级目录） |
 | `write_file` | 写入 | 创建、覆盖或追加文本/代码/文档文件 |
 | `edit_file` | 写入 | 按精确文本替换编辑已有文件 |
 | `delete_path` | 删除 | 删除允许目录内的文件或文件夹 |
@@ -93,15 +94,19 @@ npx wrangler secret put TUNNEL_SECRET
    - 按需增减允许访问的目录白名单（`allowedRoots`）与弹窗确认开关
    - 建议修改主口令后删除 `data\INITIAL_PASSPHRASE.txt`
 
-### 5. 在 Gemini 中添加 MCP 服务器
+### 5. 在 Gemini 中添加并使用 MCP 服务器
 
-在 Gemini 的自定义 MCP 服务器配置中填入你的固定公网地址：
+在 Gemini 的「自定义 → 关联应用 → 创建自定义应用」中填入你的固定公网地址：
 
 ```text
 https://gemini-windows-mcp.<your-subdomain>.workers.dev/mcp
 ```
 
 首次连接会自动跳转至你的 OAuth 2.1 授权页，输入你在本机设置的主口令（Master Passphrase）即可完成绑定。
+
+> **新对话激活与免弹窗小贴士**：
+> - **权限免重复询问**：绑定后可在 Gemini「关联应用 → Windows Local Agent」详情页，将常用工具权限从 `始终询问` 改为 `允许`（建议保留 `delete_path` 为 `始终询问` 防误删）。
+> - **新对话首次唤醒**：Google Gemini 默认不会在空白新对话首轮自动挂载未审核的第三方自定义 MCP（且单独输入 `@` 默认只显示前 5 个官方应用）。开启新对话时，只需在**第 1 句话**输入 **`@Win`** 选中 `@Windows Local Agent`（或直接在文字里带上 `Windows Local Agent`），激活一次后该对话后续所有轮次均可直接用自然语言操控本地电脑。
 
 ---
 
